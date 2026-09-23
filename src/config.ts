@@ -39,7 +39,7 @@ export const SITE = {
 
 export const AUTHOR = {
   name: "Mohammad Malik",
-  url: "https://linkedin.com/mani-malik",
+  url: "https://linkedin.com/in/mani-malik",
   /** One or two sentences. Shown on /about and in structured data. */
   bio: "MLOps and DevOps Engineer working on improving myself, and the interface between me and life.",
 } as const;
