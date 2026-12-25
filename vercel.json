@@ -1,0 +1,14 @@
+{
+  "redirects": [
+    {
+      "source": "/resume",
+      "destination": "https://resume.mani-malik.xyz",
+      "permanent": true
+    },
+    {
+      "source": "/resume/:path*",
+      "destination": "https://resume.mani-malik.xyz/:path*",
+      "permanent": true
+    }
+  ]
+}
