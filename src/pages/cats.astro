@@ -1,0 +1,442 @@
+---
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+import PageHeader from "../components/PageHeader.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+type CatDetails = {
+  name?: string;
+  description?: string;
+};
+
+type CatPhoto = {
+  image: ImageMetadata;
+  alt: string;
+};
+
+type Cat = {
+  slug: string;
+  name: string;
+  description?: string;
+  photos: CatPhoto[];
+};
+
+function slugify(value: string): string {
+  return (
+    value
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "cat"
+  );
+}
+
+function titleize(value: string): string {
+  return value
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function catPathParts(path: string): { slug?: string; filename?: string } {
+  const parts = path.split("/");
+  const catsIndex = parts.lastIndexOf("cats");
+
+  return {
+    slug: catsIndex >= 0 ? parts[catsIndex + 1] : undefined,
+    filename: parts.at(-1),
+  };
+}
+
+const detailModules = import.meta.glob<CatDetails>("../assets/cats/*/cat.json", {
+  eager: true,
+  import: "default",
+});
+const photoModules = import.meta.glob<ImageMetadata>(
+  "../assets/cats/*/*.{avif,gif,jpg,jpeg,png,webp}",
+  { eager: true, import: "default" },
+);
+
+const detailsBySlug = new Map<string, CatDetails>();
+for (const [path, details] of Object.entries(detailModules)) {
+  const { slug } = catPathParts(path);
+  if (slug) detailsBySlug.set(slug, details);
+}
+
+const photosBySlug = new Map<string, CatPhoto[]>();
+for (const [path, image] of Object.entries(photoModules)) {
+  const { slug, filename } = catPathParts(path);
+  if (!slug || !filename) continue;
+
+  const alt = titleize(filename.replace(/\.[^/.]+$/, ""));
+  const photos = photosBySlug.get(slug) ?? [];
+  photos.push({ image, alt });
+  photosBySlug.set(slug, photos);
+}
+
+const cats: Cat[] = Array.from(
+  new Set([...detailsBySlug.keys(), ...photosBySlug.keys()]),
+  (slug) => {
+    const details = detailsBySlug.get(slug);
+
+    return {
+      slug,
+      name: details?.name ?? titleize(slug),
+      description: details?.description,
+      photos: (photosBySlug.get(slug) ?? []).sort((a, b) =>
+        a.alt.localeCompare(b.alt),
+      ),
+    };
+  },
+).sort((a, b) => a.name.localeCompare(b.name));
+
+const hasPhotos = cats.some((cat) => cat.photos.length > 0);
+---
+
+<BaseLayout
+  title="Cats"
+  description="A gallery of Mani's cats, organised by cat."
+>
+  <div class="wrap">
+    <PageHeader
+      eyebrow="Gallery"
+      title="Cats"
+      lede="Portraits, snapshots, and small acts of household supervision — organised by cat."
+    />
+
+    <section class="upload-panel" aria-labelledby="upload-title">
+      <div class="upload-panel__intro">
+        <p class="label label--accent">Upload</p>
+        <h2 id="upload-title">Add cat photos</h2>
+        <p>
+          Choose an existing cat or create a new one, then upload one or more
+          photos. Each cat gets its own section in the gallery.
+        </p>
+      </div>
+
+      <form id="cat-upload-form" class="upload-form">
+        <div class="upload-form__grid">
+          <div class="field">
+            <label for="cat-select">Cat</label>
+            <select id="cat-select" name="cat">
+              {cats.map((cat) => <option value={cat.name}>{cat.name}</option>)}
+              <option value="__new__">New cat</option>
+            </select>
+          </div>
+
+          <div class="field" id="new-cat-field">
+            <label for="new-cat-name">New cat name</label>
+            <input
+              id="new-cat-name"
+              name="new-cat-name"
+              type="text"
+              autocomplete="off"
+              placeholder="Miso"
+            />
+          </div>
+
+          <div class="field field--file">
+            <label for="cat-photos">Photos</label>
+            <input
+              id="cat-photos"
+              name="cat-photos"
+              type="file"
+              accept="image/*"
+              multiple
+              required
+            />
+          </div>
+
+          <button id="cat-upload-submit" class="upload-button" type="submit">
+            Upload photos
+          </button>
+        </div>
+
+        <p id="upload-status" class="upload-status" role="status" aria-live="polite"></p>
+      </form>
+
+      <p class="upload-note">
+        Browser uploads are stored privately on this device. To publish photos
+        for every visitor, add image files to
+        <code>src/assets/cats/cat-name/</code> and redeploy; an optional
+        <code>cat.json</code> in that folder can set the cat's display name and
+        description.
+      </p>
+    </section>
+
+    <div id="cat-gallery" class="cat-gallery">
+      {
+        cats.map((cat) => {
+          const key = slugify(cat.name);
+
+          return (
+            <section
+              id={`cat-${key}`}
+              class="cat-section"
+              data-cat-section
+              data-cat-key={key}
+              data-cat-name={cat.name}
+            >
+              <div class="cat-section__header">
+                <h2>{cat.name}</h2>
+                <p class="label" data-photo-count="">
+                  {cat.photos.length} {cat.photos.length === 1 ? "photo" : "photos"}
+                </p>
+              </div>
+
+              {cat.description && <p class="cat-section__description">{cat.description}</p>}
+
+              <div class="photo-grid" data-photo-grid>
+                {cat.photos.map((photo) => (
+                  <figure class="photo-card">
+                    <Image
+                      src={photo.image}
+                      alt={photo.alt}
+                      width={720}
+                      loading="lazy"
+                    />
+                    <figcaption>
+                      <span>{photo.alt}</span>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </section>
+          );
+        })
+      }
+
+      <p id="empty-gallery" class="empty-gallery" hidden={hasPhotos}>
+        No cat photos yet. Use the upload form above to add the first one.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    import "../scripts/cat-gallery";
+  </script>
+</BaseLayout>
+
+<style>
+  [hidden] {
+    display: none !important;
+  }
+
+  .upload-panel {
+    display: grid;
+    grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr);
+    gap: clamp(var(--space-6), 5vw, var(--space-16));
+    margin-block: var(--space-12);
+    padding: clamp(var(--space-6), 4vw, var(--space-8));
+    border: var(--rule-width) solid var(--color-rule);
+    border-radius: var(--radius);
+    background: var(--color-bg-subtle);
+  }
+
+  .upload-panel__intro h2 {
+    margin-top: var(--space-2);
+    font-size: var(--text-xl);
+  }
+
+  .upload-panel__intro p:last-child {
+    margin-top: var(--space-4);
+    color: var(--color-fg-muted);
+    line-height: var(--leading-normal);
+  }
+
+  .upload-form__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    align-items: end;
+  }
+
+  .field {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .field label {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--color-fg-faint);
+  }
+
+  .field input,
+  .field select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: var(--space-2) var(--space-3);
+    border: var(--rule-width) solid var(--color-rule-strong);
+    border-radius: var(--radius);
+    background: var(--color-bg-raised);
+  }
+
+  .field input::file-selector-button {
+    margin-inline-end: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: var(--rule-width) solid var(--color-rule-strong);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+  }
+
+  .upload-button {
+    min-height: 2.75rem;
+    padding: var(--space-2) var(--space-4);
+    border: var(--rule-width) solid var(--color-accent);
+    border-radius: var(--radius);
+    background: var(--color-accent);
+    color: var(--color-accent-fg);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      transform var(--duration-fast) var(--ease-out);
+  }
+
+  .upload-button:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .upload-button:disabled {
+    cursor: wait;
+    opacity: 0.55;
+  }
+
+  .upload-status {
+    min-height: 1.5rem;
+    margin-top: var(--space-4);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    color: var(--color-fg-muted);
+  }
+
+  .upload-status[data-error] {
+    color: var(--color-accent);
+  }
+
+  .upload-note {
+    grid-column: 1 / -1;
+    padding-top: var(--space-4);
+    border-top: var(--rule-width) solid var(--color-rule);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+    color: var(--color-fg-muted);
+  }
+
+  .upload-note code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+  }
+
+  .cat-gallery {
+    padding-bottom: var(--section-y);
+  }
+
+  .cat-section {
+    padding-block: var(--space-8);
+    border-top: var(--rule-width) solid var(--color-rule);
+  }
+
+  .cat-section__header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  .cat-section__header h2 {
+    font-size: var(--text-xl);
+  }
+
+  .cat-section__description {
+    max-width: var(--width-prose);
+    margin-top: var(--space-3);
+    color: var(--color-fg-muted);
+  }
+
+  .photo-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-6);
+  }
+
+  .photo-card {
+    overflow: hidden;
+    border: var(--rule-width) solid var(--color-rule);
+    border-radius: var(--radius);
+    background: var(--color-bg-raised);
+  }
+
+  .photo-card img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background: var(--color-bg-subtle);
+  }
+
+  .photo-card figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 2.5rem;
+    padding: var(--space-2) var(--space-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+  }
+
+  .photo-card figcaption span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .photo-card__remove {
+    flex-shrink: 0;
+    padding: 0;
+    color: var(--color-accent);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+  }
+
+  .empty-gallery {
+    padding-block: var(--space-12);
+    border-top: var(--rule-width) solid var(--color-rule);
+    color: var(--color-fg-muted);
+    text-align: center;
+  }
+
+  @media (max-width: 55rem) {
+    .upload-panel {
+      grid-template-columns: 1fr;
+    }
+
+    .photo-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 38rem) {
+    .upload-form__grid,
+    .photo-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

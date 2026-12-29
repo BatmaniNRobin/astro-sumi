@@ -30,7 +30,7 @@ npm install
 npm run dev
 ```
 
-Requires **Node.js 22.12 or newer**. Astro does not support odd-numbered Node releases, so use 22 or 24.
+Requires **Node.js 26.x**. Astro supports even-numbered Node releases.
 
 | Command           | Does                                     |
 | ----------------- | ---------------------------------------- |
