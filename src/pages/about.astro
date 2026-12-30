@@ -5,8 +5,8 @@ import PageHeader from "../components/PageHeader.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { AUTHOR, SITE, SOCIAL } from "../config";
 
+import { Image } from "astro:assets";
 import maniImage from "../assets/images/mani-by-tony.jpg";
-import Image from "astro/components/Image.astro";
 
 const colophon = [
   { term: "Framework", value: "Astro 7, static output" },
@@ -20,7 +20,7 @@ const colophon = [
   <div class="wrap">
     <div class="about-header">
       <PageHeader eyebrow="Colophon" title="About" lede={AUTHOR.bio} />
-      <Image src={maniImage} alt="Image of Mani Malik" width={150} height={150} class="about-avatar"/>
+      <Image src={maniImage} alt="Portrait of Mani Malik" width={180} class="about-avatar"/>
     </div>
 
     <div class="about">
@@ -93,14 +93,18 @@ const colophon = [
     display: flex;
     align-items: center;
     justify-content: space-between;
-    /* gap: 2rem; */
+    gap: clamp(var(--space-6), 5vw, var(--space-12));
     flex-wrap: wrap;
   }
 
   .about-avatar {
+    inline-size: clamp(8.5rem, 20vw, 11.25rem);
+    block-size: clamp(8.5rem, 20vw, 11.25rem);
     border-radius: 50%;
     object-fit: cover;
+    object-position: center 18%;
     flex-shrink: 0;
+    border: var(--rule-width) solid var(--color-rule-strong);
   }
   .about {
     display: grid;
